@@ -26,7 +26,9 @@ fact, not a model estimate.
 
 The page is static: `index.html`, `app.css`, `app.js`, no framework, no fetch, no network. Sort by
 any column, filter by category, chain, token status and watchlist, and open any protocol for the
-model breakdown, snapshot fields and six-step farm plan.
+model breakdown, the snapshot fields and its numbered farm plan: before the token and after it,
+each step with a USD cost and its basis, a time estimate and one line on why it earns a future
+allocation. The board row carries the plan's one-line summary.
 
 ## Run
 
@@ -40,5 +42,6 @@ directory.
 
 ## Screenshots
 
-`1-board.png` (1440×1000), `2-detail.png` (1440×1240), `3-filtered.png` (1440×1000), rendered with
-Playwright from the generated dashboard.
+`1-board.png` (1440×1000), `2-detail.png` (1440×1440, full page), `3-filtered.png` (1440×1440,
+full page), rendered with Playwright from the generated dashboard. The detail shot is a lending
+protocol's numbered plan; the filtered shot applies the Risk Curators, Ethereum and watchlist filters.
