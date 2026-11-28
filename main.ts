@@ -1,17 +1,11 @@
-// A working token-radar-01 entry (Node 22, standard library only).
+// Token Radar's entry: read the sealed snapshot, score every launch candidate, write the board, the
+// static page's data, the dashboard, the screenshots and the dossier the judge reads.
 //
-// The program reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), scores every
-// pre-token protocol with the model in lib/model.ts, writes the ranked board to /output/board.json, and
-// copies this repository's dashboard/ and screenshots/ to /output. Last, it writes /output/dossier.json,
-// the summary the judge reads, with the vendored make.fun library.
+//   MAKEFUN_OUTPUT_DIR=D:/mf/p/token-radar/out node main.ts
 //
-// The dashboard is a static page, no framework and no network: dashboard/index.html, dashboard/app.css
-// and dashboard/app.js read /output/data.js, which this program writes from the same board. A starting
-// point, not a winner: it covers the watchlist, states the model and gives every protocol a farm plan.
-// Change the model, the page or the plan; keep the gate's shape.
-//
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
+// The grader mounts the snapshot at /input/snapshot.json and the output at /output. Outside it the
+// program also looks for ./input/snapshot.json, so the same command runs from the repository. Use
+// --input <snapshot.json|directory> and --output <directory> to override either.
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,7 +15,7 @@ import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
-/** The scorer's own caps (reference/gate.json): the text cap shapes the bytes, the rest refuse. */
+/** The scorer's caps: the text cap shapes the dossier's bytes, the rest only refuse. */
 const TEXT_MAX_BYTES = 65_536;
 const SCREENSHOT_CAPS = { max: 4, max_bytes: 524_288 };
 const IMAGE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
@@ -34,12 +28,18 @@ function arg(name: string, fallback: string): string {
   return withEquals === undefined ? fallback : withEquals.slice(name.length + 3);
 }
 
-const inputArg = arg('input', '/input');
-const inputFile = inputArg.endsWith('.json') ? inputArg : join(inputArg, 'snapshot.json');
-if (!existsSync(inputFile)) {
-  process.stderr.write(`token radar: no snapshot at ${inputFile}: pass --input <snapshot.json|directory> or mount the sealed /input\n`);
+/** Where this run reads its snapshot: --input, else the sealed /input, else the repository's copy. */
+function snapshotPath(): string {
+  const given = arg('input', '');
+  const candidates = given === ''
+    ? [join('/input', 'snapshot.json'), join(here, 'input', 'snapshot.json')]
+    : [given.endsWith('.json') ? given : join(given, 'snapshot.json')];
+  for (const path of candidates) if (existsSync(path)) return path;
+  process.stderr.write(`token radar: no snapshot at ${candidates.join(' or ')}: pass --input <snapshot.json|directory> or mount the sealed /input\n`);
   process.exit(2);
 }
+
+const inputFile = snapshotPath();
 const out = arg('output', process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
 
 const snapshot = parseSnapshot(readFileSync(inputFile, 'utf8'));
@@ -82,10 +82,10 @@ for (const name of shots) {
   }
 }
 
-// The dossier is written last: the scorer rebuilds it from this /output and compares bytes.
+// The dossier is written last: the scorer rebuilds it from this output and compares the bytes.
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
 
 process.stdout.write(
-  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
-    `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (3 files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
+  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} launch candidates scored (${radar.early_size} outside the watchlist, ${radar.below_floor_size} below the floor)\n` +
+    `token radar: ${radar.live_size} token-bearing protocols set aside; wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')}, ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
 );
