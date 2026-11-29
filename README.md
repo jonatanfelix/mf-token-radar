@@ -11,16 +11,22 @@ each one.
 ## Model
 
 ```
-implied = round( TVL × 0.35 × momentum × maturity )
+implied = round( 10^(a + b × log10 TVL) × growth × seasoning )
 
-momentum = clamp(1 + change_7d/100 × 0.6, 0.55, 1.85)
-maturity = 1.10 − 0.65 × min(age_days, 1460) / 1460
-age_days = as_of − listed_at, or 365 when unlisted
+comps     = tokenised protocols with a market cap and a TVL, minus bridges, minus wrapped/staked/
+            versioned listings, minus a market cap/TVL ratio outside 1/500..50
+fit       = log10(market cap) = a + b × log10(TVL): least squares over the comps, every run
+growth    = (1 + 2 × clamp(change_7d/100, ±0.30))^b      the 7-day rate, projected two weeks
+seasoning = 0.80 + 0.20 × min(age_days, 1095) / 1095      a three-year ramp to full value
+age_days  = as_of − listed_at, or 365 when unlisted
 ```
 
-TVL sets the base, seven-day growth bends it, and the multiple shrinks with time with no token. No
-protocol name is special-cased. The constants are stated in the page, shown on every board row, and
-worked through again on each detail view.
+The curve is fitted from the snapshot's own tokenised protocols on every run; no fixed multiple and
+no protocol name is special-cased. Its out-of-sample record is published on the page: on this
+snapshot n = 107 comps, a = 2.708, b = 0.555, R² = 0.27, leave-one-out median miss ×2.99, 50% of
+blind predictions within 3×, and a blind band of ×0.12 to ×9.43 (the P10–P90 of that miss). The page
+states what the model cannot know: whether or when a token is issued, its supply, its unlocks, or the
+market it meets.
 
 ## Board
 
@@ -30,9 +36,10 @@ fact, not a model estimate.
 
 The page is static: `index.html`, `app.css`, `app.js`, no framework, no fetch, no network. Sort by
 any column, filter by category, chain, token status and watchlist, and open any protocol for the
-model breakdown, the snapshot fields and its numbered farm plan: before the token and after it,
-each step with a USD cost and its basis, a time estimate and one line on why it earns a future
-allocation. The board row carries the plan's one-line summary.
+model breakdown, the blind band, the snapshot fields and its numbered farm plan: before the token and
+after it, each step with its own `cost_usd` and `time_minutes` beside the prose, and a verdict from
+arithmetic, `net = 0.001% × implied − capital − gas`, shown as FARM, THIN (pays from $X) or SKIP
+(never beats a T-bill). The board row carries the plan's one-line verdict and summary.
 
 ## Run
 
@@ -46,6 +53,7 @@ directory.
 
 ## Screenshots
 
-`1-board.png` (1440×1000), `2-detail.png` (1440×1440, full page), `3-filtered.png` (1440×1440,
-full page), rendered with Playwright from the generated dashboard. The detail shot is a lending
-protocol's numbered plan; the filtered shot applies the Risk Curators, Ethereum and watchlist filters.
+`1-board.png` (1440×1000), `2-detail.png` (1440×1440), `3-filtered.png` (1440×1172, full page),
+rendered with Playwright from the generated dashboard. The detail shot is a Risk Curators protocol's
+model working, blind band and numbered plan with its FARM verdict; the filtered shot applies the
+Yield Aggregator and Ethereum filters.
